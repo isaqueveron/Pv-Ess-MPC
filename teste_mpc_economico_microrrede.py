@@ -312,14 +312,18 @@ if __name__ == "__main__":
     horas = np.arange(NUM_HORAS)
     
     carga_predicao = carregar_perfil_carga_csv_168h()
-    ruido_carga = np.random.normal(0, 5000, NUM_HORAS)
+    pico_carga = np.max(carga_predicao)
+    ruido_carga = np.random.normal(0, pico_carga * 0.10, NUM_HORAS)
     carga_real = np.clip(carga_predicao + ruido_carga, 0, None)
 
     dias = horas // 24
-    base_por_dia = 900 * np.random.normal(1.0, 0.2, dias[-1] + 1)
+    base_por_dia = 900 * np.random.normal(1.0, 0.4, dias[-1] + 1)
+    base_por_dia = np.clip(base_por_dia, 200, 1100) 
     base = base_por_dia[dias]
     irradiancia_predicao = np.clip(base * np.sin(np.pi * (horas - 6) / 12), 0, None)
-    ruido_irrad = np.random.normal(1.0, 0.15, NUM_HORAS)
+    desvio_horario = np.where(base < 600, 0.15, 0.10)
+    ruido_irrad = np.random.normal(1.0, desvio_horario)
+    
     irradiancia_real = np.clip(irradiancia_predicao * ruido_irrad, 0, None)
     irradiancia_real[irradiancia_predicao == 0] = 0
     
