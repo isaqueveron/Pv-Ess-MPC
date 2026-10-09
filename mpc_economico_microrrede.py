@@ -159,12 +159,12 @@ class MPC_Economico:
         return np.sum(custo)
 
     def calcular_u(self,
-                    soc_atual,
-                    potencia_bateria_anterior,
-                    irradiancia_futura_w_m2,
-                    carga_futura_w,
-                    preco_compra_futuro_reais_kwh,
-                    preco_venda_futuro_reais_kwh):
+                    soc_atual, # y - saida da planta
+                    potencia_bateria_anterior, # u - sinal de controle
+                    irradiancia_futura_w_m2, # q1 - perturbacao da planta
+                    carga_futura_w, # q2 - perturbacao da planta
+                    preco_compra_futuro_reais_kwh, # q3 - perturbacao da planta
+                    preco_venda_futuro_reais_kwh): # q4 - perturbacao da planta
 
         if potencia_bateria_anterior > 0:
             potencia_bateria_anterior /= self.eficiencia_descarga
@@ -181,28 +181,30 @@ class MPC_Economico:
 
             termo_esforco = self.peso_lambda * np.sum(delta_u ** 2)
 
+            # --------------------------//-------------------------------------
+            # substituir essa restricao gambiarra por uma restricao soft
+            # com folga segundo metodologia padrao.
             violacao_inferior = np.maximum(0.0, self.soc_minimo - soc_predito)
             violacao_superior = np.maximum(0.0, soc_predito - self.soc_maximo)
             termo_penalidade_soc = self.peso_penalidade_soc * np.sum(
                 violacao_inferior ** 2 + violacao_superior ** 2)
+            # --------------------------//-------------------------------------
 
             return custo_economico + termo_esforco + termo_penalidade_soc
 
         bounds_delta_u = [(-self.delta_potencia_bateria_max_w,
                             self.delta_potencia_bateria_max_w) for _ in range(self.horizonte_controle)]
 
-        matriz_soma_cumulativa = self._matriz_soma_cumulativa_nu
-
         restricoes = [
             {
                 'type': 'ineq',
                 'fun': lambda delta_u: self.potencia_bateria_max_w -
-                       (potencia_bateria_anterior + matriz_soma_cumulativa @ delta_u)
+                       (potencia_bateria_anterior + self._matriz_soma_cumulativa_nu @ delta_u)
             },
             {
                 'type': 'ineq',
                 'fun': lambda delta_u: (potencia_bateria_anterior +
-                       matriz_soma_cumulativa @ delta_u) - self.potencia_bateria_min_w
+                       self._matriz_soma_cumulativa_nu @ delta_u) - self.potencia_bateria_min_w
             },
         ]
 
@@ -218,6 +220,10 @@ class MPC_Economico:
             constraints=restricoes,
             options={'ftol': 1e-9, 'maxiter': 200}
         )
+
+        # --------------------------//-------------------------------------
+        # Esse fallback ta ruim, precisa melhorar a estrategia para 
+        # quando o otmizador nao funciona bem.
         if resultado.fun < melhor_custo:
             melhor_custo = resultado.fun
             melhor_delta_u = resultado.x
@@ -226,6 +232,7 @@ class MPC_Economico:
             delta_u_efetivo = -self.delta_potencia_bateria_max_w
         else:
             delta_u_efetivo = melhor_delta_u[0]
+        # --------------------------//-------------------------------------
         
         potencia_virtual_aplicada = potencia_bateria_anterior + delta_u_efetivo
         

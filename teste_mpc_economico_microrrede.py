@@ -279,9 +279,10 @@ def run_case(caso, horas, irr_pred, irr_real, carga_pred, carga_real, buy_real, 
                 
         else:
             # MPC (C1 e C2)
-            ih = obter_previsao_ciclica(irr_real if caso == "C1" else irr_pred, h, HORIZONTE_PREDICAO)
-            lh = obter_previsao_ciclica(carga_real if caso == "C1" else carga_pred, h, HORIZONTE_PREDICAO)
+            ih = obter_previsao_ciclica(irr_real if caso == "C1" else irr_pred, h, HORIZONTE_PREDICAO) # irrad
+            lh = obter_previsao_ciclica(carga_real if caso == "C1" else carga_pred, h, HORIZONTE_PREDICAO) # carga
             b, s = obter_previsao_tarifa(h, HORIZONTE_PREDICAO)
+            
             pref = controlador.calcular_u(soc_atual, pot_anterior, ih, lh, b, s)
 
         res = microrrede.executar_passo_simulacao(irr_real[h], carga_real[h], pref, buy_real[h], sell_real[h])
