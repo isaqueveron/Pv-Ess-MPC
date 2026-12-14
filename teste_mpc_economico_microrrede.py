@@ -9,7 +9,7 @@ from modelo_microrrede_pv_ess import (
     BateriaVirtual,
     MicrorredeVirtual,
 )
-from mpc_economico_microrrede import MPC_Economico
+from mpc_economico_microrrede_qp import MPC_Economico
 
 W1, W2 = 3.5, 7.16
 
@@ -218,8 +218,9 @@ def obter_previsao_ciclica(perfil, hora_atual, horizonte):
 # ----------------------------------------------------------------- #
 def run_case(caso, horas, irr_pred, irr_real, carga_pred, carga_real, buy_real, sell_real):
     HORIZONTE_PREDICAO = 24
-    HORIZONTE_CONTROLE = 12
-    PESO_LAMBDA = 5e-9
+    HORIZONTE_CONTROLE = 24
+    PESO_LAMBDA = 1e-9
+    PESO_SOC = 1e6
 
     # Parâmetros da planta real (Baseado em BESS C&I de 4 horas)
     PLANTA_PV = 2000e3
@@ -231,7 +232,7 @@ def run_case(caso, horas, irr_pred, irr_real, carga_pred, carga_real, buy_real, 
     bateria = BateriaVirtual(
         capacidade_maxima_wh=PLANTA_CAP, eficiencia_carga=PLANTA_EFF, eficiencia_descarga=PLANTA_EFF,
         potencia_maxima_carga_w=PLANTA_PCS, potencia_maxima_descarga_w=PLANTA_PCS,
-        soc_minimo=0.1, soc_maximo=0.9, soc_inicial=0.48, passo_tempo_segundos=3600.0,
+        soc_minimo=0.0, soc_maximo=1.0, soc_inicial=0.48, passo_tempo_segundos=3600.0,
     )
     microrrede = MicrorredeVirtual(painel, bateria, passo_tempo_segundos=3600.0)
 
@@ -252,7 +253,7 @@ def run_case(caso, horas, irr_pred, irr_real, carga_pred, carga_real, buy_real, 
         horizonte_predicao=HORIZONTE_PREDICAO, horizonte_controle=HORIZONTE_CONTROLE,
         peso_lambda=PESO_LAMBDA, delta_potencia_bateria_max_w=PLANTA_PCS,
         irradiancia_referencia_w_m2=1000.0, passo_tempo_segundos=3600.0,
-        soc_minimo=0.1, soc_maximo=0.9, peso_penalidade_soc=1e7, **params_mpc
+        soc_minimo=0.1, soc_maximo=0.9, peso_penalidade_soc=PESO_SOC, **params_mpc
     )
 
     hist = {k: [] for k in ("bat", "grid", "soc", "cumcost", "import_cost", "export_rev")}
